@@ -1,0 +1,193 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Boogaloo&family=Oswald:wght@700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#1a1a1a;font-family:'Oswald',sans-serif;min-height:100vh;}
+.bg{min-height:100vh;padding-bottom:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect x='8' y='8' width='35' height='35' rx='6' fill='none' stroke='rgba(255,255,255,0.04)' stroke-width='2'/%3E%3Crect x='57' y='57' width='35' height='35' rx='6' fill='none' stroke='rgba(255,255,255,0.04)' stroke-width='2'/%3E%3C/svg%3E");}
+.header{text-align:center;padding:20px 0 8px;}
+.header h1{font-family:'Boogaloo',cursive;font-size:52px;color:#f5c842;text-shadow:3px 3px 0 #8B6914,5px 5px 0 #5a4008;letter-spacing:2px;}
+.header p{color:#888;font-size:12px;letter-spacing:4px;margin-top:4px;}
+.panel{background:#1e1e1e;border:2px solid #3a3a3a;border-radius:14px;width:420px;margin:16px auto 0;padding:16px 16px 0;}
+.title{text-align:center;font-family:'Boogaloo',cursive;font-size:22px;color:#f5c842;letter-spacing:2px;margin-bottom:12px;}
+.drops{display:flex;gap:8px;margin-bottom:16px;}
+.drops select{flex:1;background:#2d2d2d;color:#fff;border:1px solid #555;border-radius:6px;padding:6px;font-size:13px;font-family:'Oswald',sans-serif;text-align:center;cursor:pointer;}
+.stage{display:flex;justify-content:center;align-items:center;min-height:110px;padding:8px 0 12px;}
+.dice-row{display:flex;flex-direction:row;gap:10px;align-items:center;justify-content:center;}
+.die{border-radius:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 0 rgba(0,0,0,0.6),inset 0 1px 0 rgba(255,255,255,0.2);}
+.die .pip{border-radius:50%;background:rgba(255,255,255,0.85);box-shadow:0 1px 2px rgba(0,0,0,0.4);}
+@keyframes shake{
+  0%{transform:translate(0,0) rotate(0deg);}
+  20%{transform:translate(-4px,-7px) rotate(-8deg);}
+  40%{transform:translate(5px,-10px) rotate(6deg);}
+  60%{transform:translate(-3px,-6px) rotate(-5deg);}
+  80%{transform:translate(4px,-8px) rotate(7deg);}
+  100%{transform:translate(0,0) rotate(0deg);}
+}
+@keyframes pop{
+  0%{transform:scale(0.5);opacity:0.5;}
+  60%{transform:scale(1.12);}
+  80%{transform:scale(0.95);}
+  100%{transform:scale(1);opacity:1;}
+}
+.btn{display:block;width:100%;background:linear-gradient(to bottom,#f5d020,#e8960a);color:#111;font-family:'Boogaloo',cursive;font-size:22px;letter-spacing:3px;border:none;padding:13px;cursor:pointer;border-radius:0 0 12px 12px;box-shadow:0 4px 0 #9a6200;margin-top:12px;}
+.btn:hover{background:linear-gradient(to bottom,#ffe040,#f5a820);}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #9a6200;}
+</style>
+</head>
+<body>
+<div class="bg">
+  <div class="header">
+    <h1>KETUPAT DICE</h1>
+    <p>VIRTUAL DICE SIMULATOR</p>
+  </div>
+  <div class="panel">
+    <div class="title">ROLL COLOR DICE</div>
+    <div class="drops">
+      <select id="selCount">
+        <option value="1">1 DICE</option>
+        <option value="2">2 DICE</option>
+        <option value="3">3 DICE</option>
+        <option value="4" selected>4 DICE</option>
+        <option value="5">5 DICE</option>
+        <option value="6">6 DICE</option>
+        <option value="8">8 DICE</option>
+        <option value="10">10 DICE</option>
+      </select>
+      <select><option>COLOR DICE</option></select>
+      <select><option>B&W</option><option>COLOR</option></select>
+    </div>
+    <div class="stage"><div class="dice-row" id="row"></div></div>
+    <button class="btn" id="btn">ROLL AGAIN !</button>
+  </div>
+</div>
+
+<script>
+const COLORS=[
+  {a:'#e53935',b:'#b71c1c'},
+  {a:'#8e24aa',b:'#4a148c'},
+  {a:'#43a047',b:'#1b5e20'},
+  {a:'#1e88e5',b:'#0d47a1'},
+  {a:'#fb8c00',b:'#e65100'},
+  {a:'#fdd835',b:'#f9a825'},
+];
+
+let busy=false;
+let AC=null;
+function ac(){if(!AC)AC=new AudioContext();return AC;}
+
+function rattle(){
+  const ctx=ac();
+  const t=ctx.currentTime;
+  for(let i=0;i<6;i++){
+    const when=t+i*0.033+(Math.random()-.5)*.01;
+    // noise
+    const sr=ctx.sampleRate;
+    const buf=ctx.createBuffer(1,Math.floor(sr*.05),sr);
+    const ch=buf.getChannelData(0);
+    for(let j=0;j<ch.length;j++) ch[j]=(Math.random()*2-1)*Math.pow(1-j/ch.length,2);
+    const s=ctx.createBufferSource(); s.buffer=buf;
+    // low osc thud
+    const o=ctx.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(65,when);
+    o.frequency.exponentialRampToValueAtTime(28,when+.05);
+    const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=160;
+    const gn=ctx.createGain(); gn.gain.setValueAtTime(.15,when); gn.gain.exponentialRampToValueAtTime(.001,when+.055);
+    const go=ctx.createGain(); go.gain.setValueAtTime(.18,when); go.gain.exponentialRampToValueAtTime(.001,when+.055);
+    s.connect(lp); lp.connect(gn); gn.connect(ctx.destination);
+    o.connect(go); go.connect(ctx.destination);
+    s.start(when); o.start(when); o.stop(when+.06);
+  }
+}
+
+function ding(){
+  const ctx=ac();
+  const t=ctx.currentTime;
+  // low thud
+  const o1=ctx.createOscillator(); o1.type='sine';
+  o1.frequency.setValueAtTime(85,t); o1.frequency.exponentialRampToValueAtTime(28,t+.06);
+  const g1=ctx.createGain(); g1.gain.setValueAtTime(.22,t); g1.gain.exponentialRampToValueAtTime(.001,t+.07);
+  o1.connect(g1); g1.connect(ctx.destination); o1.start(t); o1.stop(t+.08);
+  // bright ding
+  const o2=ctx.createOscillator(); o2.type='sine';
+  o2.frequency.setValueAtTime(1500,t+.025); o2.frequency.exponentialRampToValueAtTime(800,t+.12);
+  const g2=ctx.createGain(); g2.gain.setValueAtTime(0,t); g2.gain.setValueAtTime(.13,t+.025); g2.gain.exponentialRampToValueAtTime(.001,t+.13);
+  o2.connect(g2); g2.connect(ctx.destination); o2.start(t+.025); o2.stop(t+.14);
+}
+
+function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+
+function buildWhite(count){
+  const row=document.getElementById('row');
+  row.innerHTML='';
+  const max=380, gap=10;
+  const sz=Math.max(36,Math.min(80,Math.floor((max-gap*(count-1))/count)));
+  const pip=Math.max(9,Math.floor(sz*.19));
+  const els=[];
+  for(let i=0;i<count;i++){
+    const d=document.createElement('div');
+    d.className='die';
+    d.style.cssText=`width:${sz}px;height:${sz}px;background:linear-gradient(145deg,#fff,#bbb);`;
+    const p=document.createElement('div');
+    p.className='pip';
+    p.style.cssText=`width:${pip}px;height:${pip}px;background:rgba(160,160,160,0.5);box-shadow:none;`;
+    d.appendChild(p);
+    row.appendChild(d);
+    els.push({d,p});
+  }
+  return els;
+}
+
+async function roll(){
+  if(busy)return;
+  busy=true;
+  document.getElementById('btn').disabled=true;
+
+  const count=+document.getElementById('selCount').value;
+  const picks=Array.from({length:count},()=>COLORS[Math.floor(Math.random()*COLORS.length)]);
+
+  // Show white dice
+  const els=buildWhite(count);
+
+  // Shake + rattle
+  rattle();
+  els.forEach(({d})=>{d.style.animation='shake .32s ease-in-out';});
+  await wait(350);
+  els.forEach(({d})=>{d.style.animation='';});
+
+  await wait(60);
+
+  // Reveal: squish to 0, swap color, unsquish — all at once
+  els.forEach(({d})=>{d.style.transition='transform .1s ease-in'; d.style.transform='scaleX(0.02)';});
+  await wait(110);
+
+  // Swap colors while invisible
+  els.forEach(({d,p},i)=>{
+    const c=picks[i];
+    d.style.background=`linear-gradient(145deg,${c.a},${c.b})`;
+    p.style.background='rgba(255,255,255,0.88)';
+    p.style.boxShadow='0 1px 3px rgba(0,0,0,0.35)';
+  });
+
+  // Pop open
+  els.forEach(({d})=>{d.style.transition='transform .18s cubic-bezier(.34,1.6,.64,1)'; d.style.transform='scaleX(1)';});
+  await wait(190);
+
+  // Clean & play ding
+  els.forEach(({d})=>{d.style.transition=''; d.style.transform=''; d.style.animation='pop .22s ease-out';});
+  ding();
+  await wait(230);
+  els.forEach(({d})=>{d.style.animation='';});
+
+  busy=false;
+  document.getElementById('btn').disabled=false;
+}
+
+document.getElementById('btn').addEventListener('click', roll);
+document.getElementById('selCount').addEventListener('change', ()=>{if(!busy)roll();});
+roll();
+</script>
+</body>
+</html>
